@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Inventory Scanner Pro</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8"></script>
+  <style>
+    :root { --primary: #007aff; --bg: #000; --card: rgba(255,255,255,0.1); }
+    body { font-family: -apple-system, sans-serif; background: var(--bg); color: white; margin: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+    
+    /* ロック画面のスタイル */
+    #lock-layer { position: fixed; inset: 0; background: #000; z-index: 9999; display: flex; align-items: center; justify-content: center; }
+    .auth-card { width: 85%; text-align: center; background: var(--card); backdrop-filter: blur(20px); padding: 40px; border-radius: 30px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+    .input-box { background: rgba(255,255,255,0.1); border: 2px solid #333; color: white; font-size: 1.8rem; padding: 15px; border-radius: 16px; width: 100%; text-align: center; margin: 20px 0; box-sizing: border-box; outline: none; transition: 0.3s; }
+    .input-box:focus { border-color: var(--primary); background: rgba(255,255,255,0.15); }
+    .btn-action { background: var(--primary); color: white; border: none; padding: 18px; border-radius: 16px; font-weight: bold; width: 100%; font-size: 1.1rem; cursor: pointer; transition: 0.2s; }
+    .btn-action:active { opacity: 0.7; transform: scale(0.98); }
+
+    /* メイン画面のスタイル */
+    #app-body { display: none; flex-direction: column; height: 100vh; width: 100%; }
+    header { padding: 20px; border-bottom: 1px solid #333; text-align: center; font-size: 1.2rem; font-weight: bold; letter-spacing: 1px; }
+    main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+    #reader { width: 100% !important; max-width: 400px; border-radius: 24px; overflow: hidden; border: 2px solid var(--primary) !important; margin-bottom: 30px; background: #111; }
+    #result-box { width: 90%; background: var(--card); padding: 20px; border-radius: 20px; text-align: center; margin-top: 20px; border: 1px solid rgba(255,255,255,0.05); }
+    .status-badge { display: inline-block; padding: 5px 15px; border-radius: 20px; background: #34c759; font-size: 0.8rem; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+
+<div id="lock-layer">
+  <div class="auth-card">
+    <div style="font-size: 3rem; margin-bottom: 10px;">🛡️</div>
+    <h2 id="gate-title" style="margin: 0;">System Security</h2>
+    
+    <div id="step-sync">
+      <p style="opacity: 0.6; font-size: 0.85rem; margin-top: 10px;">管理アプリで発行された<br>6桁の連動コードを入力してください</p>
+      <input type="text" id="sync-code" class="input-box" maxlength="6" placeholder="ABCDEF" autocomplete="off">
+      <button class="btn-action" onclick="finishSync()">連動を承認する</button>
+    </div>
+
+    <div id="step-login" style="display:none">
+      <p style="opacity: 0.6; font-size: 0.85rem; margin-top: 10px;">ログインパスワードを入力</p>
+      <input type="password" id="login-pw" class="input-box" maxlength="4" placeholder="••••" inputmode="numeric" style="letter-spacing: 1rem;">
+      <button class="btn-action" onclick="unlockApp()">ログイン</button>
+    </div>
+  </div>
+</div>
+
+<div id="app-body">
+  <header>INVENTORY SCANNER</header>
+  <main>
+    <div id="reader"></div>
+    <button id="scan-btn" class="btn-action" style="width: 80%;" onclick="startScanner()">📷 スキャンを開始</button>
+    
+    <div id="result-box" style="display:none">
+      <div class="status-badge">読み取り完了</div>
+      <div id="scan-result" style="font-size: 1.5rem; font-weight: bold; word-break: break-all;"></div>
+      <button class="btn-action" style="background:#333; margin-top:15px; padding:10px;" onclick="resetScanner()">次をスキャン</button>
+    </div>
+  </main>
+  <footer style="padding: 20px; text-align: center; font-size: 0.7rem; opacity: 0.3;">
+    Device Connected: <span id="device-id">---</span>
+  </footer>
+</div>
+
+<script>
+// --- 初期チェック ---
+const savedPW = localStorage.getItem("app_password");
+if (savedPW) {
+  document.getElementById('step-sync').style.display = 'none';
+  document.getElementById('step-login').style.display = 'block';
+  document.getElementById('gate-title').innerText = "Enter Password";
+}
+
+// --- ステップ1: 連動処理 ---
+function finishSync() {
+  const val = document.getElementById('sync-code').value.toUpperCase();
+  if (val.length === 6) {
+    // デモ用に1234をパスワードとして保存
+    localStorage.setItem("app_password", "1234");
+    alert("✅ システム連動に成功しました！\n暗証番号[1234]でログインしてください。");
+    location.reload();
+  } else {
+    alert("6桁のコードを正しく入力してください");
+  }
+}
+
+// --- ステップ2: ログイン処理 ---
+function unlockApp() {
+  const input = document.getElementById('login-pw').value;
+  if (input === savedPW) {
+    document.getElementById('lock-layer').style.display = 'none';
+    document.getElementById('app-body').style.display = 'flex';
+    document.getElementById('device-id').innerText = Math.random().toString(36).substring(7).toUpperCase();
+  } else {
+    alert("暗証番号が正しくありません");
+  }
+}
+
+// --- スキャナー機能 ---
+let html5QrCode;
+
+function startScanner() {
+  document.getElementById('scan-btn').style.display = 'none';
+  html5QrCode = new Html5Qrcode("reader");
+  
+  const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+  
+  html5QrCode.start(
+    { facingMode: "environment" }, 
+    config,
+    (decodedText) => {
+      // スキャン成功時
+      if (navigator.vibrate) navigator.vibrate(100);
+      document.getElementById('scan-result').innerText = decodedText;
+      document.getElementById('result-box').style.display = 'block';
+      html5QrCode.stop();
+    }
+  ).catch(err => {
+    alert("カメラの起動に失敗しました。設定を確認してください。");
+    document.getElementById('scan-btn').style.display = 'block';
+  });
+}
+
+function resetScanner() {
+  document.getElementById('result-box').style.display = 'none';
+  document.getElementById('scan-btn').style.display = 'block';
+}
+</script>
+</body>
+</html>
